@@ -2310,6 +2310,54 @@ namespace Assistant
             string value = string.IsNullOrEmpty(ifAction.ValueToken) ? ifAction.Value.ToString() : ifAction.ValueToken;
             return $"{ifAction.Type} {GetOperatorSymbol(ifAction.Op)} {value}";
         }
+        private static readonly Dictionary<string, string> s_itemPresetDisplayNames = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            { "Custom", "自定义" },
+            { "Gold", "金币" },
+            { "Silver", "银币" },
+            { "Bandages", "绷带" },
+            { "Black Pearl", "黑珍珠" },
+            { "Blood Moss", "血苔" },
+            { "Garlic", "大蒜" },
+            { "Ginseng", "人参" },
+            { "Mandrake Root", "曼德拉草根" },
+            { "Nightshade", "龙葵" },
+            { "Sulfurous Ash", "硫磺灰" },
+            { "Spider's Silk", "蜘蛛丝" },
+            { "Nox Crystal", "毒水晶" },
+            { "Pig Iron", "生铁" },
+            { "Grave Dust", "墓尘" },
+            { "Bat Wing", "蝙蝠翅膀" },
+            { "Daemon Blood", "恶魔之血" },
+            { "Dragon Blood", "龙血" },
+            { "Fertile Dirt", "沃土" },
+            { "Daemon Bone", "恶魔骨" },
+            { "Arrow", "箭矢" },
+            { "Bolt", "弩箭" },
+            { "Bolt of Cloth", "布卷" },
+            { "Cut Cloth", "裁好的布" },
+            { "Uncut Cloth", "未裁剪的布" },
+            { "Cotton Bale", "棉花包" },
+            { "Dark Yarn", "深色毛线" },
+            { "Light Yarn", "浅色毛线" },
+            { "Spool of Thread", "线轴" },
+            { "Ore", "矿石" },
+            { "Ingot", "金属锭" },
+            { "Granite", "花岗岩" },
+            { "Leather", "皮革" },
+            { "Hides", "兽皮" },
+            { "Empty Bottle", "空瓶" },
+            { "Heal Potion", "治疗药水" },
+            { "Cure Potion", "解毒药水" },
+            { "Refresh Potion", "恢复体力药水" },
+            { "Agility Potion", "敏捷药水" },
+            { "Strength Potion", "力量药水" },
+            { "Night Sight Potion", "夜视药水" },
+            { "Invisibility Potion", "隐形药水" },
+            { "Zoogi Fungus", "佐吉菌" },
+            { "Translocation Powder", "传送粉末" },
+        };
+
         private Dictionary<string, (int graphic, int color)> GetItemPresets()
         {
             // Define default presets
@@ -2454,7 +2502,6 @@ namespace Assistant
                 DropDownStyle = ComboBoxStyle.DropDownList
             };
             cmbRangeMode.Items.AddRange(new string[] { "最后目标", "指定序列号", "别名", "物品类型", "生物类型" });
-            int initialRangeModeIndex = (int)ifAction.RangeMode;
 
             // === RANGE SERIAL (Top = 100) ===
             Label lblRangeSerial = new Label { Left = 20, Top = 100, Text = "序列号:", Width = 120 };
@@ -2463,7 +2510,20 @@ namespace Assistant
                 Left = 150,
                 Top = 100,
                 Width = 200,
-                Text = ifAction.RangeMode == IfAction.InRangeMode.Alias ? ifAction.RangeAlias : (ifAction.RangeSerial == 0 ? "" : $"0x{ifAction.RangeSerial:X8}")
+                Text = ifAction.RangeSerial == 0 ? "" : $"0x{ifAction.RangeSerial:X8}"
+            };
+
+            bool usesFindFound = string.Equals(ifAction.RangeAlias, "findfound", StringComparison.OrdinalIgnoreCase) ||
+                (ifAction.Type == IfAction.ConditionType.InRange && ifAction.RangeMode == IfAction.InRangeMode.Alias &&
+                 string.IsNullOrWhiteSpace(ifAction.RangeAlias) && ifAction.FindStoreSerial);
+            string customAlias = usesFindFound ? "" : ifAction.RangeAlias;
+            TextBox txtRangeAlias = new TextBox
+            {
+                Left = 150,
+                Top = 100,
+                Width = 200,
+                Text = usesFindFound ? "findfound" : customAlias,
+                Enabled = !usesFindFound
             };
 
             Button btnTargetRangeSerial = new Button
@@ -2481,7 +2541,7 @@ namespace Assistant
                 Top = 130,
                 Width = 290,
                 Text = "使用查找结果别名 'findfound'",
-                Checked = (ifAction.FindStoreSerial || string.Equals(ifAction.RangeAlias, "findfound", StringComparison.OrdinalIgnoreCase)),
+                Checked = usesFindFound,
                 Visible = false
             };
 
@@ -2489,25 +2549,10 @@ namespace Assistant
             chkRangeStoreSerial.CheckedChanged += (s, ev) =>
             {
                 if (chkRangeStoreSerial.Checked)
-                {
-                    txtRangeSerial.Text = "findfound";
-                    txtRangeSerial.Enabled = false;
-                    // Ensure the mode switches to Alias so the alias is saved and used
-                    cmbRangeMode.SelectedIndex = (int)IfAction.InRangeMode.Alias;
-                }
-                else
-                {
-                    // Re-enable editing; do not clear user-entered alias automatically
-                    txtRangeSerial.Enabled = true;
-                    if (string.Equals(txtRangeSerial.Text, "findfound", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(ifAction.RangeAlias) && !string.Equals(ifAction.RangeAlias, "findfound", StringComparison.OrdinalIgnoreCase))
-                    {
-                        // restore previous alias value if it existed
-                        txtRangeSerial.Text = ifAction.RangeAlias;
-                    }
-                    // restore previous range mode if it wasn't Alias
-                    if (initialRangeModeIndex != (int)IfAction.InRangeMode.Alias)
-                        cmbRangeMode.SelectedIndex = initialRangeModeIndex;
-                }
+                    customAlias = txtRangeAlias.Text;
+
+                txtRangeAlias.Text = chkRangeStoreSerial.Checked ? "findfound" : customAlias;
+                txtRangeAlias.Enabled = !chkRangeStoreSerial.Checked;
             };
 
             // === RANGE GRAPHIC (Top = 140) ===
@@ -2517,7 +2562,7 @@ namespace Assistant
                 Left = 150,
                 Top = 140,
                 Width = 200,
-                Text = ifAction.RangeGraphic == 0 ? "" : $"0x{ifAction.RangeGraphic:X4}"
+                Text = $"0x{ifAction.RangeGraphic:X4}"
             };
 
             Button btnTargetRangeType = new Button
@@ -2604,7 +2649,7 @@ namespace Assistant
                 Top = 300,
                 Width = 290,
                 Text = "将找到的序列号保存到 'findfound' 别名",
-                Checked = ifAction.FindStoreSerial
+                Checked = ifAction.Type == IfAction.ConditionType.Find && ifAction.FindStoreSerial
             };
 
             Label lblFindStoreNote = new Label
@@ -2663,24 +2708,21 @@ namespace Assistant
                 Text = ifAction.Value.ToString()
             };
 
-            cmbValueToken.SelectedIndexChanged += (s, ev) =>
+            cmbStatType.SelectedIndex = (int)ifAction.StatType;
+            var statTokens = new int[cmbStatType.Items.Count];
+            var numericValues = new Dictionary<(IfAction.ConditionType type, int stat), string>
             {
-                if (cmbValueToken.SelectedItem != null)
-                {
-                    string selected = cmbValueToken.SelectedItem.ToString();
-                    if (selected == "None")
-                    {
-                        txtValue.Enabled = true;
-                        if (string.IsNullOrEmpty(ifAction.ValueToken))
-                            txtValue.Text = ifAction.Value.ToString();
-                    }
-                    else
-                    {
-                        txtValue.Enabled = false;
-                        txtValue.Text = selected;
-                    }
-                }
+                [(IfAction.ConditionType.Count, -1)] = "1",
+                [(IfAction.ConditionType.InRange, -1)] = "10"
             };
+            var currentKey = (ifAction.Type, ifAction.Type == IfAction.ConditionType.PlayerStats ? cmbStatType.SelectedIndex : -1);
+            string savedToken = cmbValueToken.Items.Cast<string>().Skip(1)
+                .FirstOrDefault(token => string.Equals(token, ifAction.ValueToken, StringComparison.OrdinalIgnoreCase));
+            bool hasTokenSelector = ifAction.Type == IfAction.ConditionType.PlayerStats &&
+                (int)ifAction.StatType <= (int)IfAction.PlayerStatType.Stamina;
+            string activeToken = null;
+            bool useSavedToken = true;
+            Button btnToggleToken = new Button { Left = 340, Width = 100 };
 
             // === ITEM PRESET (Top = 60) ===
             Label lblPreset = new Label { Left = 20, Top = 60, Text = "物品预设:", Width = 120 };
@@ -2693,12 +2735,37 @@ namespace Assistant
             };
 
             var itemPresets = GetItemPresets();
+            var presetLabels = new Dictionary<string, string>(StringComparer.Ordinal);
+            var usedLabels = new HashSet<string>(itemPresets.Keys, StringComparer.Ordinal);
+            foreach (string key in itemPresets.Keys)
+            {
+                if (!s_itemPresetDisplayNames.TryGetValue(key, out string label))
+                    continue;
+
+                if (!usedLabels.Add(label))
+                {
+                    string qualified = $"{label}（{key}）";
+                    label = qualified;
+                    int suffix = 2;
+                    while (!usedLabels.Add(label))
+                        label = $"{qualified} {suffix++}";
+                }
+                presetLabels[key] = label;
+            }
+
+            cmbPreset.FormattingEnabled = true;
+            cmbPreset.Format += (sender, args) =>
+            {
+                if (args.ListItem is string key && presetLabels.TryGetValue(key, out string displayName))
+                    args.Value = displayName;
+            };
             cmbPreset.Items.AddRange(itemPresets.Keys.ToArray());
 
             string initialPreset = "Custom";
-            if (!string.IsNullOrEmpty(ifAction.PresetName) && itemPresets.ContainsKey(ifAction.PresetName))
+            if (!string.IsNullOrEmpty(ifAction.PresetName) && itemPresets.TryGetValue(ifAction.PresetName, out var savedPreset))
             {
-                initialPreset = ifAction.PresetName;
+                if (savedPreset.graphic == ifAction.Graphic && savedPreset.color == ifAction.Color)
+                    initialPreset = ifAction.PresetName;
             }
             else
             {
@@ -2750,7 +2817,7 @@ namespace Assistant
                 Left = 150,
                 Top = 60,
                 Width = 290,
-                Text = ifAction.ValueToken ?? ""
+                Text = ifAction.Type == IfAction.ConditionType.InJournal ? ifAction.ValueToken ?? "" : ""
             };
 
             Label lblJournalCheck = new Label { Left = 20, Top = 100, Text = "检查:", Width = 120 };
@@ -2789,6 +2856,7 @@ namespace Assistant
             cmbBuffCheck.SelectedIndex = ifAction.BooleanValue ? 0 : 1;
 
             // === PRESET CHANGE HANDLERS ===
+            bool applyingPreset = false;
             cmbPreset.SelectedIndexChanged += (s, ev) =>
             {
                 if (cmbPreset.SelectedItem != null)
@@ -2798,28 +2866,45 @@ namespace Assistant
                     {
                         if (selectedPreset != "Custom")
                         {
-                            txtGraphic.Text = $"0x{preset.graphic:X4}";
-                            txtColor.Text = preset.color.ToString();
+                            applyingPreset = true;
+                            try
+                            {
+                                txtGraphic.Text = $"0x{preset.graphic:X4}";
+                                txtColor.Text = preset.color.ToString();
+                            }
+                            finally
+                            {
+                                applyingPreset = false;
+                            }
                         }
                     }
                 }
             };
 
+            bool TryReadGraphic(TextBox field, out ushort graphic)
+            {
+                string text = field.Text.Trim();
+                if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+                    text = text.Substring(2);
+
+                return ushort.TryParse(text, System.Globalization.NumberStyles.AllowHexSpecifier, null, out graphic);
+            }
+
+            bool TryReadColor(TextBox field, out int color)
+            {
+                return int.TryParse(field.Text, out color) && color >= -1 && color <= ushort.MaxValue;
+            }
+
             EventHandler detectCustom = (s, ev) =>
             {
-                if (cmbPreset.SelectedItem?.ToString() == "Custom")
+                if (applyingPreset || cmbPreset.SelectedItem?.ToString() == "Custom")
                     return;
 
-                string graphicStr = txtGraphic.Text.Replace("0x", "").Replace("0X", "");
-                int.TryParse(graphicStr, System.Globalization.NumberStyles.HexNumber, null, out int currentGraphic);
-                int.TryParse(txtColor.Text, out int currentColor);
-
-                if (cmbPreset.SelectedItem != null && itemPresets.TryGetValue(cmbPreset.SelectedItem.ToString(), out var selectedPreset))
+                if (cmbPreset.SelectedItem is string key && itemPresets.TryGetValue(key, out var selectedPreset) &&
+                    (!TryReadGraphic(txtGraphic, out ushort currentGraphic) || currentGraphic != selectedPreset.graphic ||
+                     !TryReadColor(txtColor, out int currentColor) || currentColor != selectedPreset.color))
                 {
-                    if (currentGraphic != selectedPreset.graphic || currentColor != selectedPreset.color)
-                    {
-                        cmbPreset.SelectedItem = "Custom";
-                    }
+                    cmbPreset.SelectedItem = "Custom";
                 }
             };
 
@@ -3127,19 +3212,30 @@ namespace Assistant
                     (cmbStatType.SelectedIndex == 0 || cmbStatType.SelectedIndex == 1 || cmbStatType.SelectedIndex == 2);
                 lblValueToken.Visible = cmbValueToken.Visible = showMaxToken;
 
-                // Set default values
-                if (isInRange && (txtValue.Text == "" || txtValue.Text == "0" || txtValue.Text == "50" || txtValue.Text == "1"))
-                {
-                    txtValue.Text = "10";
-                }
-                if (isCount && (txtValue.Text == "" || txtValue.Text == "50" || txtValue.Text == "10"))
-                {
-                    txtValue.Text = "1";
-                }
-                if (isFind && (txtFindRange.Text == "" || txtFindRange.Text == "0" || txtFindRange.Text == "10"))
-                {
-                    txtFindRange.Text = "2";
-                }
+                if (activeToken == null)
+                    numericValues[currentKey] = txtValue.Text;
+
+                currentKey = (selectedType, isPlayerStat ? cmbStatType.SelectedIndex : -1);
+                bool originalCondition = !hasTokenSelector && selectedType == ifAction.Type && !isJournal &&
+                    (!isPlayerStat || cmbStatType.SelectedIndex == (int)ifAction.StatType);
+                bool canToggleToken = showNumeric && originalCondition && savedToken != null;
+                btnToggleToken.Visible = canToggleToken;
+                btnToggleToken.Text = useSavedToken ? "改用数字" : "恢复最大值";
+                txtValue.Width = canToggleToken ? 180 : 290;
+
+                activeToken = null;
+                if (showMaxToken && cmbValueToken.SelectedIndex > 0)
+                    activeToken = cmbValueToken.SelectedItem.ToString();
+                else if (originalCondition && useSavedToken)
+                    activeToken = savedToken;
+
+                txtValue.Enabled = activeToken == null;
+                if (activeToken != null)
+                    txtValue.Text = activeToken;
+                else if (numericValues.TryGetValue(currentKey, out string numericValue))
+                    txtValue.Text = numericValue;
+                else
+                    txtValue.Text = ifAction.Value.ToString();
 
                 // Show Find mode selector
                 lblFindMode.Visible = cmbFindMode.Visible = isFind;
@@ -3224,7 +3320,9 @@ namespace Assistant
                     bool isRangeType = isRangeItemType || isRangeMobileType;
 
                     // Serial field visible for Serial mode and Alias mode
-                    lblRangeSerial.Visible = txtRangeSerial.Visible = isRangeSerial || isRangeAlias;
+                    lblRangeSerial.Visible = isRangeSerial || isRangeAlias;
+                    txtRangeSerial.Visible = isRangeSerial;
+                    txtRangeAlias.Visible = isRangeAlias;
                     // Target button only for Serial mode
                     btnTargetRangeSerial.Visible = isRangeSerial;
 
@@ -3236,20 +3334,10 @@ namespace Assistant
                     lblRangeSerial.Text = isRangeAlias ? "别名:" : "序列号:";
                     // Ensure the range-store checkbox only shows when Alias mode is active
                     chkRangeStoreSerial.Visible = isRangeAlias;
-                    // if user wanted store-to-findfound, disable editing only when alias mode
-                    if (isRangeAlias && chkRangeStoreSerial.Checked)
-                    {
-                        txtRangeSerial.Text = "findfound";
-                        txtRangeSerial.Enabled = false;
-                    }
-                    else
-                    {
-                        txtRangeSerial.Enabled = true;
-                    }
                 }
                 else
                 {
-                    lblRangeSerial.Visible = txtRangeSerial.Visible = btnTargetRangeSerial.Visible = false;
+                    lblRangeSerial.Visible = txtRangeSerial.Visible = txtRangeAlias.Visible = btnTargetRangeSerial.Visible = false;
                     lblRangeGraphic.Visible = txtRangeGraphic.Visible = btnTargetRangeType.Visible = false;
                     lblRangeColor.Visible = txtRangeColor.Visible = false;
                     // Ensure range-alias checkbox is hidden when not in InRange
@@ -3621,10 +3709,33 @@ namespace Assistant
                         break;
                 }
 
+                btnToggleToken.Top = txtValue.Top;
             };
 
+            btnToggleToken.Click += (s, ev) =>
+            {
+                useSavedToken = !useSavedToken;
+                updateVisibility();
+                if (!useSavedToken)
+                {
+                    txtValue.Focus();
+                    txtValue.SelectAll();
+                }
+            };
+            cmbValueToken.SelectedIndexChanged += (s, ev) =>
+            {
+                statTokens[cmbStatType.SelectedIndex] = cmbValueToken.SelectedIndex;
+                updateVisibility();
+            };
             cmbType.SelectedIndexChanged += (s, ev) => updateVisibility();
-            cmbStatType.SelectedIndexChanged += (s, ev) => updateVisibility();
+            cmbStatType.SelectedIndexChanged += (s, ev) =>
+            {
+                int tokenIndex = statTokens[cmbStatType.SelectedIndex];
+                if (cmbValueToken.SelectedIndex == tokenIndex)
+                    updateVisibility();
+                else
+                    cmbValueToken.SelectedIndex = tokenIndex;
+            };
             cmbRangeMode.SelectedIndexChanged += (s, ev) => updateVisibility();
             cmbFindMode.SelectedIndexChanged += (s, ev) => updateVisibility();
             cmbFindLocation.SelectedIndexChanged += (s, ev) => updateVisibility();
@@ -3643,13 +3754,12 @@ namespace Assistant
             cmbType.SelectedItem = GetConditionTypeDisplayName(ifAction.Type);
 
             // === SET INITIAL VALUES BEFORE SETTING TYPE ===
-            cmbStatType.SelectedIndex = (int)ifAction.StatType;
             cmbStatusType.SelectedIndex = (int)ifAction.StatusType;
             cmbRangeMode.SelectedIndex = (int)ifAction.RangeMode;
 
             // Set value token
-            if (!string.IsNullOrEmpty(ifAction.ValueToken))
-                cmbValueToken.SelectedItem = ifAction.ValueToken;
+            if (hasTokenSelector && savedToken != null)
+                cmbValueToken.SelectedItem = savedToken;
             else
                 cmbValueToken.SelectedIndex = 0;
 
@@ -3670,6 +3780,7 @@ namespace Assistant
             dialog.Controls.Add(cmbRangeMode);
             dialog.Controls.Add(lblRangeSerial);
             dialog.Controls.Add(txtRangeSerial);
+            dialog.Controls.Add(txtRangeAlias);
             dialog.Controls.Add(btnTargetRangeSerial);
             dialog.Controls.Add(chkRangeStoreSerial);
             dialog.Controls.Add(lblRangeGraphic);
@@ -3699,6 +3810,7 @@ namespace Assistant
             dialog.Controls.Add(cmbValueToken);
             dialog.Controls.Add(lblValue);
             dialog.Controls.Add(txtValue);
+            dialog.Controls.Add(btnToggleToken);
             dialog.Controls.Add(lblPreset);
             dialog.Controls.Add(cmbPreset);
             dialog.Controls.Add(btnSelectItem);
@@ -3723,6 +3835,98 @@ namespace Assistant
             dialog.AcceptButton = btnOK;
             dialog.CancelButton = btnCancel;
 
+            int rangeSerial = ifAction.RangeSerial;
+            int findContainerSerial = ifAction.FindContainerSerial;
+            int findRange = ifAction.FindRange;
+            ushort validatedGraphic = 0;
+            int validatedColor = -1;
+            dialog.FormClosing += (sender, e) =>
+            {
+                if (dialog.DialogResult != DialogResult.OK)
+                    return;
+
+                if (txtJournalText.Visible && string.IsNullOrWhiteSpace(txtJournalText.Text))
+                {
+                    e.Cancel = true;
+                    MessageBox.Show(dialog, "请输入要查找的日志文本。", "日志文本不能为空");
+                    txtJournalText.Focus();
+                    txtJournalText.SelectAll();
+                    return;
+                }
+
+                if (txtRangeAlias.Visible && string.IsNullOrWhiteSpace(txtRangeAlias.Text))
+                {
+                    e.Cancel = true;
+                    MessageBox.Show(dialog, "请输入目标别名，或勾选使用查找结果别名 'findfound'。", "别名不能为空");
+                    txtRangeAlias.Focus();
+                    txtRangeAlias.SelectAll();
+                    return;
+                }
+
+                uint serial = 0;
+                TextBox serialField = txtFindContainer.Visible ? txtFindContainer : txtRangeSerial;
+                if (serialField.Visible)
+                {
+                    string text = serialField.Text.Trim();
+                    if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+                        text = text.Substring(2);
+
+                    bool container = serialField == txtFindContainer;
+                    if (text.Length > 8 ||
+                        !uint.TryParse(text, System.Globalization.NumberStyles.AllowHexSpecifier, null, out serial) ||
+                        !(container ? new Serial(serial).IsItem : new Serial(serial).IsValid))
+                    {
+                        e.Cancel = true;
+                        string message = container
+                            ? "请输入有效的容器序列号（0x40000000 至 0x7FFFFF00）。"
+                            : "请输入有效的十六进制序列号（0x00000001 至 0x7FFFFF00）。";
+                        MessageBox.Show(dialog, message, "序列号无效");
+                        serialField.Focus();
+                        serialField.SelectAll();
+                        return;
+                    }
+                }
+
+                ushort graphic = 0;
+                int color = -1;
+                TextBox graphicField = txtFindGraphic.Visible ? txtFindGraphic : txtRangeGraphic.Visible ? txtRangeGraphic : txtGraphic;
+                TextBox colorField = txtFindColor.Visible ? txtFindColor : txtRangeColor.Visible ? txtRangeColor : txtColor;
+                if (graphicField.Visible && !TryReadGraphic(graphicField, out graphic))
+                {
+                    e.Cancel = true;
+                    MessageBox.Show(dialog, "请输入有效的十六进制图形编号（0x0000 至 0xFFFF）。", "图形编号无效");
+                    graphicField.Focus();
+                    graphicField.SelectAll();
+                }
+                else if (colorField.Visible && !TryReadColor(colorField, out color))
+                {
+                    e.Cancel = true;
+                    MessageBox.Show(dialog, "颜色请输入 0 至 65535 的整数，或输入 -1 表示任意颜色。", "颜色无效");
+                    colorField.Focus();
+                    colorField.SelectAll();
+                }
+                else
+                {
+                    TextBox field = txtFindRange.Visible ? txtFindRange : txtValue;
+                    int number = 0;
+                    if (field.Visible && field.Enabled && !int.TryParse(field.Text, out number))
+                    {
+                        e.Cancel = true;
+                        string name = field == txtFindRange ? "查找距离" : "条件数值";
+                        MessageBox.Show(dialog, $"{name}请输入有效整数。", "数值无效");
+                        field.Focus();
+                        field.SelectAll();
+                        return;
+                    }
+
+                    rangeSerial = txtRangeSerial.Visible ? (int)serial : ifAction.RangeSerial;
+                    findContainerSerial = txtFindContainer.Visible ? (int)serial : ifAction.FindContainerSerial;
+                    findRange = txtFindRange.Visible ? number : ifAction.FindRange;
+                    validatedGraphic = graphic;
+                    validatedColor = color;
+                }
+            };
+
             if (dialog.ShowDialog() == DialogResult.OK)
             {
                 IfAction.ConditionType condType = GetConditionTypeFromDisplayName(cmbType.SelectedItem.ToString());
@@ -3746,9 +3950,9 @@ namespace Assistant
                     valueToken = txtJournalText.Text;
                     value = 0;
                 }
-                else if (cmbValueToken.SelectedIndex > 0 && cmbValueToken.SelectedItem != null)
+                else if (activeToken != null)
                 {
-                    valueToken = cmbValueToken.SelectedItem.ToString();
+                    valueToken = activeToken == savedToken ? ifAction.ValueToken : activeToken;
                     value = 0;
                 }
                 else
@@ -3756,23 +3960,9 @@ namespace Assistant
                     int.TryParse(txtValue.Text, out value);
                 }
 
-                int graphic = 0;
-                int color = -1;
-
-                // If Find mode, use Find graphic/color fields
-                if (condType == IfAction.ConditionType.Find)
-                {
-                    string findGraphicStr = txtFindGraphic.Text.Replace("0x", "").Replace("0X", "");
-                    int.TryParse(findGraphicStr, System.Globalization.NumberStyles.HexNumber, null, out graphic);
-                    int.TryParse(txtFindColor.Text, out color);
-                }
-                else
-                {
-                    // Use old graphic/color fields for Count
-                    string graphicStr = txtGraphic.Text.Replace("0x", "").Replace("0X", "");
-                    int.TryParse(graphicStr, System.Globalization.NumberStyles.HexNumber, null, out graphic);
-                    int.TryParse(txtColor.Text, out color);
-                }
+                bool usesGraphic = condType == IfAction.ConditionType.Find || condType == IfAction.ConditionType.Count;
+                int graphic = usesGraphic ? validatedGraphic : ifAction.Graphic;
+                int color = usesGraphic ? validatedColor : ifAction.Color;
 
                 string skillName = GetLocalizedMacroOptionValue(cmbSkill);
                 string buffName = GetLocalizedMacroOptionValue(cmbBuff);
@@ -3791,7 +3981,11 @@ namespace Assistant
                     boolValue = (cmbBoolValue.SelectedIndex == 0);
                 }
 
-                string presetName = cmbPreset.SelectedItem?.ToString() ?? "Custom";
+                string presetName = ifAction.PresetName;
+                if (condType == IfAction.ConditionType.Count)
+                    presetName = cmbPreset.SelectedItem?.ToString() ?? "Custom";
+                else if (condType == IfAction.ConditionType.Find && (graphic != ifAction.Graphic || color != ifAction.Color))
+                    presetName = itemPresets.FirstOrDefault(p => p.Key != "Custom" && p.Value.graphic == graphic && p.Value.color == color).Key ?? "Custom";
 
                 IfAction.PlayerStatType statType = IfAction.PlayerStatType.HitPoints;
                 if (condType == IfAction.ConditionType.PlayerStats && cmbStatType.SelectedIndex >= 0)
@@ -3806,51 +4000,25 @@ namespace Assistant
                 }
 
                 // Parse InRange fields
-                IfAction.InRangeMode rangeMode = (IfAction.InRangeMode)cmbRangeMode.SelectedIndex;
+                bool isRange = condType == IfAction.ConditionType.InRange;
+                var rangeMode = isRange ? (IfAction.InRangeMode)cmbRangeMode.SelectedIndex : ifAction.RangeMode;
+                string rangeAlias = isRange ? txtRangeAlias.Text.Trim() : ifAction.RangeAlias;
+                if (rangeMode != IfAction.InRangeMode.Alias)
+                    rangeAlias = "";
 
-                int rangeSerial = 0;
-                string rangeAlias = "";
-                string rangeSerialStr = txtRangeSerial.Text.Trim();
-                if (rangeMode == IfAction.InRangeMode.Alias)
-                {
-                    rangeAlias = rangeSerialStr;
-                }
-                else
-                {
-                    rangeSerialStr = rangeSerialStr.Replace("0x", "").Replace("0X", "").Trim();
-                    if (!string.IsNullOrEmpty(rangeSerialStr))
-                    {
-                        int.TryParse(rangeSerialStr, System.Globalization.NumberStyles.HexNumber, null, out rangeSerial);
-                    }
-                }
-
-                int rangeGraphic = 0;
-                string rangeGraphicStr = txtRangeGraphic.Text.Replace("0x", "").Replace("0X", "").Trim();
-                if (!string.IsNullOrEmpty(rangeGraphicStr))
-                {
-                    int.TryParse(rangeGraphicStr, System.Globalization.NumberStyles.HexNumber, null, out rangeGraphic);
-                }
-
-                int.TryParse(txtRangeColor.Text, out int rangeColor);
+                bool usesRangeGraphic = isRange &&
+                    (rangeMode == IfAction.InRangeMode.ItemType || rangeMode == IfAction.InRangeMode.MobileType);
+                int rangeGraphic = usesRangeGraphic ? validatedGraphic : ifAction.RangeGraphic;
+                int rangeColor = usesRangeGraphic ? validatedColor : ifAction.RangeColor;
 
                 // Parse Find fields
-                IfAction.FindMode findEntityMode = (IfAction.FindMode)cmbFindMode.SelectedIndex;
-                IfAction.FindLocation findEntityLocation = (IfAction.FindLocation)cmbFindLocation.SelectedIndex;
+                bool isFind = condType == IfAction.ConditionType.Find;
+                var findEntityMode = isFind ? (IfAction.FindMode)cmbFindMode.SelectedIndex : ifAction.FindEntityMode;
+                var findEntityLocation = isFind ? (IfAction.FindLocation)cmbFindLocation.SelectedIndex : ifAction.FindEntityLocation;
 
-                int findContainerSerial = 0;
-                string findContainerStr = txtFindContainer.Text.Replace("0x", "").Replace("0X", "").Trim();
-                if (!string.IsNullOrEmpty(findContainerStr))
-                {
-                    int.TryParse(findContainerStr, System.Globalization.NumberStyles.HexNumber, null, out findContainerSerial);
-                }
-
-                int findRange = 2;
-                int.TryParse(txtFindRange.Text, out findRange);
-
-                bool findStoreSerial = chkFindStoreSerial.Checked;
-
-                bool isRangeAliasActive = cmbRangeMode.SelectedIndex == (int)IfAction.InRangeMode.Alias;
-                bool findStoreResult = chkFindStoreSerial.Checked || (isRangeAliasActive && chkRangeStoreSerial.Checked);
+                bool findStoreResult = isFind
+                    ? chkFindStoreSerial.Checked
+                    : isRange && rangeMode == IfAction.InRangeMode.Alias && chkRangeStoreSerial.Checked;
 
                 return (true, condType, op, value, graphic, color, skillName, valueToken, boolValue, presetName, buffName, statType, statusType, rangeMode, rangeSerial, rangeAlias, rangeGraphic, rangeColor, findEntityMode, findEntityLocation, findContainerSerial, findRange, findStoreResult);
             }
@@ -10235,7 +10403,7 @@ string organizerName, int sourceBag, int destinationBag, int dragDelay)
             var macro = macros[macroListBox.SelectedIndex];
 
             // Show a dialog to configure the While condition (reuse your If dialog)
-            var defaultWhile = new WhileAction(); // WhileAction usually has the same fields as IfAction
+            var defaultWhile = new WhileAction { FindRange = 2 }; // WhileAction usually has the same fields as IfAction
             var result = ShowWhileConditionDialog(defaultWhile);
 
             if (result.success)

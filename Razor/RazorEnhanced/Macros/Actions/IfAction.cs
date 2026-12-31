@@ -535,9 +535,28 @@ namespace RazorEnhanced.Macros.Actions
             return $"If|{Type}|{Op}|{Value}|{Graphic}|{Color}|{Escape(SkillName)}|{Escape(ValueToken)}|{BooleanValue}|{Escape(PresetName)}|{Escape(BuffName)}|{StatType}|{StatusType}|{RangeMode}|{RangeSerial}|{RangeGraphic}|{RangeColor}|{FindEntityMode}|{FindEntityLocation}|{FindContainerSerial}|{FindRange}|{FindStoreSerial}|{Escape(RangeAlias)}";
         }
 
+        internal static string[] SplitConditionFields(string data)
+        {
+            var fields = new System.Collections.Generic.List<string>();
+            int start = 0;
+            for (int i = 0; i < data.Length; i++)
+            {
+                // Leave escaped pairs intact for Unescape, including doubled backslashes.
+                if (data[i] == '\\')
+                    i++;
+                else if (data[i] == '|')
+                {
+                    fields.Add(data.Substring(start, i - start));
+                    start = i + 1;
+                }
+            }
+            fields.Add(data.Substring(start));
+            return fields.ToArray();
+        }
+
         public override void Deserialize(string data)
         {
-            var parts = data.Split('|');
+            var parts = SplitConditionFields(data);
 
             if (parts.Length >= 2 && Enum.TryParse(parts[1], out ConditionType type))
                 Type = type;

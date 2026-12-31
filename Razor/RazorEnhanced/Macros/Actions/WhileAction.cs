@@ -84,7 +84,7 @@ namespace RazorEnhanced.Macros.Actions
 
         public override void Deserialize(string data)
         {
-            var parts = data.Split('|');
+            var parts = IfAction.SplitConditionFields(data);
             if (parts.Length >= 2 && Enum.TryParse(parts[1], out IfAction.ConditionType type))
                 Type = type;
             if (parts.Length >= 3 && Enum.TryParse(parts[2], out IfAction.Operator op))

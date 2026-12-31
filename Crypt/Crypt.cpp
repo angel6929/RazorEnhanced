@@ -518,7 +518,7 @@ DLLFUNCTION bool GetPosition(int* x, int* y, int* z)
 	if (IsCalibrated())
 	{
 		int buffer[3];
-		DWORD Read = 0;
+		SIZE_T Read = 0;
 		HANDLE hProc = OpenProcess(PROCESS_VM_READ, FALSE, UOProcId);
 		if (!hProc)
 			return false;
